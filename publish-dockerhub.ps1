@@ -28,7 +28,8 @@ function ConvertTo-KebabCase {
 }
 
 # Get all subdirectories
-Get-ChildItem -Directory | ForEach-Object {
+# Only folders with a Dockerfile are deployable apps (skips e.g. Game.Tests)
+Get-ChildItem -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Dockerfile') } | ForEach-Object {
     $dir = $_.FullName
     $folderName = $_.Name
     $tag = ConvertTo-KebabCase $folderName

@@ -3,6 +3,7 @@
 @inject IDialogService DialogService
 @inject Services.ChatService ChatService
 @inject Services.UserService UserService
+@inject IWebHostEnvironment Env
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -13,7 +14,11 @@
     <MudAppBar Elevation="1">
         <MudIconButton Icon="@Icons.Material.Filled.Home" Color="Color.Inherit" Edge="Edge.Start" OnClick="@(() => NavigationManager.NavigateTo("/"))" />
         <MudSpacer />
-        <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" Edge="Edge.End" OnClick="ShowClearMessagesDialog" />
+        @* Anyone could wipe the public chat, so clearing is local-only; restart the app to clear production. *@
+        @if (Env.IsDevelopment())
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" Edge="Edge.End" OnClick="ShowClearMessagesDialog" />
+        }
     </MudAppBar>
     <MudMainContent>
         @Body
@@ -24,6 +29,8 @@
 {
     private async Task ShowClearMessagesDialog()
     {
+        if (!Env.IsDevelopment()) return;
+
         bool? shouldClearMessages = await DialogService.ShowMessageBox("Clear all messages?", "", "Yup", "Actually, no...", null, null);
 
         if (shouldClearMessages == null || !shouldClearMessages.Value) return;
