@@ -20,6 +20,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FormValidation", "FormValid
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeatSelector", "SeatSelector\SeatSelector.csproj", "{9365C577-1B2F-4977-88C6-F1422E664C7D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Game.Tests", "Game.Tests\Game.Tests.csproj", "{FA5C0C94-5777-48AE-A4EF-370EF2B8EF0B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -62,6 +64,10 @@ Global
 		{9365C577-1B2F-4977-88C6-F1422E664C7D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9365C577-1B2F-4977-88C6-F1422E664C7D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9365C577-1B2F-4977-88C6-F1422E664C7D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FA5C0C94-5777-48AE-A4EF-370EF2B8EF0B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FA5C0C94-5777-48AE-A4EF-370EF2B8EF0B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FA5C0C94-5777-48AE-A4EF-370EF2B8EF0B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FA5C0C94-5777-48AE-A4EF-370EF2B8EF0B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

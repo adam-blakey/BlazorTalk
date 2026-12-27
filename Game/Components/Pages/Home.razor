@@ -8,10 +8,10 @@
 {
     <h3>Select Your Icon</h3>
     <div class="icon-selection">   
-        @for (int i = 0; i < AvailableIcons.Count; i++)
+        @for (int i = 0; i < CharacterService.Icons.Count; i++)
         {
             int iLocal = i;
-            <Blazicon Svg="AvailableIcons[i]" style="height: 3em; width: 3em;" @onclick="() => SelectIcon(iLocal)" class="@($"icon-choice {(IconAlreadySelected(iLocal) ? "disabled" : "")}")" />
+            <Blazicon Svg="CharacterService.Icons[i]" style="height: 3em; width: 3em;" @onclick="() => SelectIcon(iLocal)" class="@($"icon-choice {(IconAlreadySelected(iLocal) ? "disabled" : "")}")" />
         }
     </div>
 }
@@ -20,13 +20,13 @@ else
     <div class="map-container" @onmouseup="StopDragging" @onmousemove="Drag" @ontouchend="StopDraggingTouch" @ontouchmove="DragTouch">
         @foreach (var kvp in Characters)
         {
-            <Blazicon Svg="AvailableIcons[kvp.Value.IconId]" style="@($"position: absolute; left: {Math.Clamp(kvp.Value.X, MIN_POSITION, MAX_POSITION)}px; top: {Math.Clamp(kvp.Value.Y, MIN_POSITION, MAX_POSITION)}px;")" class="@($"character {(kvp.Key == UserId ? "draggable user-character" : "")}")" @onmousedown="() => StartDragging(kvp.Key)" @ontouchstart="() => StartDragging(kvp.Key)" />
+            <Blazicon Svg="CharacterService.Icons[kvp.Value.IconId]" style="@($"position: absolute; left: {Math.Clamp(kvp.Value.X, MIN_POSITION, MAX_POSITION)}px; top: {Math.Clamp(kvp.Value.Y, MIN_POSITION, MAX_POSITION)}px;")" class="@($"character {(kvp.Key == UserId ? "draggable user-character" : "")}")" @onmousedown="() => StartDragging(kvp.Key)" @ontouchstart="() => StartDragging(kvp.Key)" />
         }
     </div>
 }
 
 @code {
-    private string UserId = Guid.NewGuid().ToString();
+    private string UserId = "";
     private SvgIcon? UserIcon;
     private HubConnection? hubConnection;
     private bool IsDragging = false;
@@ -40,90 +40,52 @@ else
 
     private Dictionary<string, Game.Models.CharacterState> Characters = new();
 
-    private readonly List<SvgIcon> AvailableIcons = new()
-    {
-		MdiIcon.AccountGroup,
-        MdiIcon.AccountTie,
-        MdiIcon.BikePedalMountain,
-        MdiIcon.Bolt,
-        MdiIcon.Cards,
-        MdiIcon.Castle,
-        MdiIcon.Cat,
-        MdiIcon.ChessKnight,
-        MdiIcon.Circle,
-        MdiIcon.Cloud,
-        MdiIcon.Compass,
-        MdiIcon.Controller,
-        MdiIcon.Crown,
-        MdiIcon.Diamond,
-        MdiIcon.Dice3,
-        MdiIcon.DiceD20,
-        MdiIcon.DiceMultiple,
-        MdiIcon.Dog,
-        MdiIcon.Fire,
-        MdiIcon.FlagCheckered,
-        MdiIcon.Forest,
-        MdiIcon.Glasses,
-        MdiIcon.Gold,
-        MdiIcon.Heart,
-        MdiIcon.Hexagon,
-        MdiIcon.Keyboard,
-        MdiIcon.MagicStaff,
-        MdiIcon.MapMarker,
-        MdiIcon.MoonFirstQuarter,
-        MdiIcon.PacMan,
-        MdiIcon.Penguin,
-        MdiIcon.Puzzle,
-        MdiIcon.Rabbit,
-        MdiIcon.SailBoat,
-        MdiIcon.Shield,
-        MdiIcon.ShieldCross,
-        MdiIcon.Skull,
-        MdiIcon.Star,
-        MdiIcon.SunCompass,
-        MdiIcon.Sword,
-        MdiIcon.SwordCross,
-        MdiIcon.Target,
-        MdiIcon.TreasureChest,
-        MdiIcon.Triangle,
-        MdiIcon.Trophy,
-        MdiIcon.Turbine,
-        MdiIcon.Video,
-        MdiIcon.WashingMachine,
-        MdiIcon.Water,
-        MdiIcon.WizardHat
-	};
-
     protected override async Task OnInitializedAsync()
     {
-        // Existing characters.
-        Characters = CharacterService.Characters;
+        // Our own copy: the service's state is shared by every circuit.
+        Characters = new(CharacterService.Characters);
 
         hubConnection = new HubConnectionBuilder()
             .WithUrl(NavigationManager.ToAbsoluteUri("/characterhub"))
             .WithAutomaticReconnect()
             .Build();
 
-        hubConnection.On<string, Game.Models.CharacterState>("ReceivePosition", (userId, state) =>
+        // Hub callbacks run off the render thread, so mutate state inside InvokeAsync.
+        hubConnection.On<string, Game.Models.CharacterState>("ReceivePosition", (userId, state) => InvokeAsync(() =>
         {
             Characters[userId] = state;
-            InvokeAsync(StateHasChanged);
-        });
+            StateHasChanged();
+        }));
 
-        hubConnection.On<string>("ReceiveCharacterRemoval", (userId) =>
+        hubConnection.On<string>("ReceiveCharacterRemoval", (userId) => InvokeAsync(() =>
         {
             Characters.Remove(userId);
-            InvokeAsync(StateHasChanged);
+            StateHasChanged();
+        }));
+
+        // A reconnect gets a new connection id and the server dropped our old character, so resync and re-send.
+        hubConnection.Reconnected += newId => InvokeAsync(async () =>
+        {
+            var mine = Characters.GetValueOrDefault(UserId);
+            UserId = newId!;
+            Characters = new(CharacterService.Characters);
+            if (mine is not null)
+            {
+                Characters[UserId] = mine;
+                await SendPosition();
+            }
+            StateHasChanged();
         });
 
         await hubConnection.StartAsync();
+        UserId = hubConnection.ConnectionId!;
     }
 
     private async Task SelectIcon(int iconId)
     {
         if (IconAlreadySelected(iconId)) return;
 
-        UserIcon = AvailableIcons[iconId];
+        UserIcon = CharacterService.Icons[iconId];
         var state = new Game.Models.CharacterState
         {
             IconId = iconId,
@@ -151,7 +113,7 @@ else
         }
     }
 
-    private async void StopDragging()
+    private async Task StopDragging()
     {
         await SendPosition();
 
@@ -173,7 +135,7 @@ else
         }
     }
 
-    private async void StopDraggingTouch()
+    private async Task StopDraggingTouch()
     {
         await SendPosition();
         IsDragging = false;
@@ -182,9 +144,13 @@ else
 
     private async Task SendPosition()
     {
-        if (hubConnection is not null)
+        if (hubConnection is null || !Characters.TryGetValue(UserId, out var state)) return;
+
+        if (!await hubConnection.InvokeAsync<bool>("UpdatePosition", state))
         {
-            await hubConnection.SendAsync("UpdatePosition", UserId, Characters[UserId]);
+            // Rejected, e.g. someone else took this icon first: back to the picker.
+            Characters.Remove(UserId);
+            UserIcon = null;
         }
     }
 
@@ -192,9 +158,10 @@ else
 
     public async ValueTask DisposeAsync()
     {
+        // Disconnecting makes the hub remove our character.
         if (hubConnection is not null)
         {
-            await hubConnection.SendAsync("ReceiveCharacterRemoval", UserId);
+            await hubConnection.DisposeAsync();
         }
     }
 }
